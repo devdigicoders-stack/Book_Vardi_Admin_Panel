@@ -58,22 +58,22 @@ export default function SellersTab() {
     all: sellers.length,
     updates_pending: sellers.filter(s => Boolean(s.pendingUpdates)).length,
     pending: sellers.filter(s => {
-      const st = String(s.status || '').toLowerCase();
-      return st === 'pending' || st === 'pending approval';
+      const st = String(s.status || s.rawStatus || '').toLowerCase().trim();
+      return st === 'pending' || st === 'pending approval' || st === 'pending_approval' || st === 'in_review';
     }).length,
     approved: sellers.filter(s => {
-      const st = String(s.status || '').toLowerCase();
+      const st = String(s.status || s.rawStatus || '').toLowerCase().trim();
       return st === 'approved' || st === 'verified';
     }).length,
-    rejected: sellers.filter(s => String(s.status || '').toLowerCase() === 'rejected').length,
-    suspended: sellers.filter(s => String(s.status || '').toLowerCase() === 'suspended').length,
+    rejected: sellers.filter(s => String(s.status || s.rawStatus || '').toLowerCase().trim() === 'rejected').length,
+    suspended: sellers.filter(s => String(s.status || s.rawStatus || '').toLowerCase().trim() === 'suspended').length,
   };
 
   const filteredSellers = sellers.filter(s => {
-    const st = String(s.status || '').toLowerCase();
+    const st = String(s.status || s.rawStatus || '').toLowerCase().trim();
 
     if (selectedStatusTab === 'updates_pending' && !s.pendingUpdates) return false;
-    if (selectedStatusTab === 'pending' && !(st === 'pending' || st === 'pending approval')) return false;
+    if (selectedStatusTab === 'pending' && !(st === 'pending' || st === 'pending approval' || st === 'pending_approval' || st === 'in_review')) return false;
     if (selectedStatusTab === 'approved' && !(st === 'approved' || st === 'verified')) return false;
     if (selectedStatusTab === 'rejected' && st !== 'rejected') return false;
     if (selectedStatusTab === 'suspended' && st !== 'suspended') return false;
@@ -82,10 +82,10 @@ export default function SellersTab() {
 
     const query = searchTerm.toLowerCase();
     const store = (s.storeName || s.rawApplication?.storeName || s.businessName || '').toLowerCase();
-    const owner = (s.ownerName || s.name || s.rawApplication?.ownerFullName || s.rawApplication?.sellerName || '').toLowerCase();
+    const owner = (s.ownerName || s.name || s.ownerDetails?.ownerFullName || s.rawApplication?.ownerFullName || s.rawApplication?.sellerName || '').toLowerCase();
     const gstin = (s.gstin || s.rawApplication?.gstin || '').toLowerCase();
     const city = (s.city || s.rawApplication?.city || '').toLowerCase();
-    const statusStr = (s.status || '').toLowerCase();
+    const statusStr = st;
     return store.includes(query) || owner.includes(query) || gstin.includes(query) || city.includes(query) || statusStr.includes(query);
   });
 

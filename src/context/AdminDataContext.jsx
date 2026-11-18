@@ -233,6 +233,7 @@ export const AdminDataProvider = ({ children }) => {
           (s.status ? (s.status.charAt(0).toUpperCase() + s.status.slice(1)) : 'Pending Approval');
 
         return {
+          ...s,
           id: s._id || s.id,
           _id: s._id || s.id,
           storeName: s.storeName || s.businessName || s.name || s.rawApplication?.storeName || 'Vendor Store',
@@ -244,7 +245,7 @@ export const AdminDataProvider = ({ children }) => {
           state: s.state || '',
           pincode: s.pincode || '',
           status: displayStatus,
-          rawStatus: s.status || 'pending',
+          rawStatus: rawStatus,
           commissionRate: s.commissionPercentage !== undefined ? s.commissionPercentage : (s.commissionRate || 10),
           commissionPercentage: s.commissionPercentage !== undefined ? s.commissionPercentage : (s.commissionRate || 10),
           payoutBalance: s.walletBalance || s.payoutBalance || 0,
@@ -253,8 +254,7 @@ export const AdminDataProvider = ({ children }) => {
           documents: s.documents || {},
           bankDetails: s.bankDetails || {},
           ownerDetails: s.ownerDetails || {},
-          deliveryPreferences: s.deliveryPreferences || {},
-          ...s
+          deliveryPreferences: s.deliveryPreferences || {}
         };
       });
       setSellers(mapped);
@@ -1024,6 +1024,18 @@ export const AdminDataProvider = ({ children }) => {
             }
             if (data && (data.type === 'SELLER_REGISTERED' || data.type === 'SELLER_UPDATED' || data.type === 'SELLER_STATUS_CHANGED' || data.type === 'SELLER_APPLIED')) {
               window.dispatchEvent(new CustomEvent('bv_sellers_updated', { detail: data }));
+              if (data.type === 'SELLER_REGISTERED') {
+                window.dispatchEvent(new CustomEvent('adminNotificationReceived', {
+                  detail: {
+                    id: `seller_reg_${Date.now()}`,
+                    title: 'New Seller Registration',
+                    message: `${data.storeName || 'A new vendor'} has registered and is awaiting admin approval.`,
+                    time: 'Just now',
+                    type: 'seller',
+                    unread: true
+                  }
+                }));
+              }
             }
           } catch (e) {}
         };
