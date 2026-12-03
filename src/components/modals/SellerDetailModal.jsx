@@ -29,7 +29,7 @@ import {
   FileCheck,
   RefreshCw
 } from 'lucide-react';
-import { resolveImageUrl } from '../../utils/api';
+import { resolveImageUrl, API_BASE_URL, getAuthHeaders } from '../../utils/api';
 import useModalBackTrap from '../../hooks/useModalBackTrap';
 
 export default function SellerDetailModal({ 
@@ -58,11 +58,21 @@ export default function SellerDetailModal({
   const [rejectReason, setRejectReason] = useState(seller?.rejectionReason || '');
   const [showRejectBox, setShowRejectBox] = useState(false);
 
+  // Razorpay Route Linked Account state
+  const [routeAccId, setRouteAccId] = useState(seller?.razorpayAccountId || '');
+  const [routeStatus, setRouteStatus] = useState(seller?.razorpayRouteStatus || 'not_created');
+  const [routeError, setRouteError] = useState(seller?.razorpayRouteError || '');
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [manualAccInput, setManualAccInput] = useState('');
+
   useEffect(() => {
     if (seller) {
       const resolvedRate = seller.commissionRate ?? seller.commissionPercentage ?? 5;
       setCommission(resolvedRate);
       setRejectReason(seller.rejectionReason || '');
+      setRouteAccId(seller.razorpayAccountId || '');
+      setRouteStatus(seller.razorpayRouteStatus || 'not_created');
+      setRouteError(seller.razorpayRouteError || '');
     }
   }, [seller]);
 
@@ -1175,6 +1185,101 @@ export default function SellerDetailModal({
                         </div>
                       </div>
                     )}
+
+                    {/* Razorpay Route Linked Account Configuration */}
+                    <div className="pt-3 border-t border-gray-100 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-extrabold text-gray-900 flex items-center gap-1.5">
+                            <CreditCard size={14} className="text-indigo-600" />
+                            Razorpay Route Linked Account (Auto-Split &amp; 7d Hold)
+                          </span>
+                          <p className="text-[11px] text-gray-500">
+                            {routeAccId
+                              ? <>Linked ID: <strong className="font-mono text-indigo-800">{routeAccId}</strong> • Status: <strong className="uppercase">{routeStatus}</strong></>
+                              : 'No Razorpay Route Linked Account connected yet.'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={routeLoading || readOnly}
+                          onClick={async () => {
+                            setRouteLoading(true);
+                            setRouteError('');
+                            try {
+                              const res = await fetch(`${API_BASE_URL}/sellers/${seller._id || seller.id}/route-account`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                                body: JSON.stringify({})
+                              });
+                              const data = await res.json();
+                              if (data.success) {
+                                setRouteAccId(data.accountId || '');
+                                setRouteStatus(data.status || 'created');
+                              } else {
+                                setRouteError(data.message || 'Failed to create Route Linked Account');
+                              }
+                            } catch (e) {
+                              setRouteError(e.message || 'Network error');
+                            } finally {
+                              setRouteLoading(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw size={12} className={routeLoading ? 'animate-spin' : ''} />
+                          <span>{routeAccId ? 'Sync Route Status' : 'Create Route Linked Account'}</span>
+                        </button>
+                      </div>
+
+                      {!routeAccId && !readOnly && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={manualAccInput}
+                            onChange={(e) => setManualAccInput(e.target.value)}
+                            placeholder="Or paste existing Razorpay Account ID (e.g. acc_N1234567890)"
+                            className="flex-1 px-3 py-1.5 text-xs font-mono border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:border-indigo-500"
+                          />
+                          <button
+                            type="button"
+                            disabled={routeLoading || !manualAccInput.trim().startsWith('acc_')}
+                            onClick={async () => {
+                              setRouteLoading(true);
+                              setRouteError('');
+                              try {
+                                const res = await fetch(`${API_BASE_URL}/sellers/${seller._id || seller.id}/route-account`, {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                                  body: JSON.stringify({ accountId: manualAccInput.trim() })
+                                });
+                                const data = await res.json();
+                                if (data.success) {
+                                  setRouteAccId(data.accountId || '');
+                                  setRouteStatus(data.status || 'activated');
+                                  setManualAccInput('');
+                                } else {
+                                  setRouteError(data.message || 'Invalid account ID');
+                                }
+                              } catch (e) {
+                                setRouteError(e.message || 'Network error');
+                              } finally {
+                                setRouteLoading(false);
+                              }
+                            }}
+                            className="px-3 py-1.5 bg-gray-800 hover:bg-gray-900 text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50"
+                          >
+                            Link ID
+                          </button>
+                        </div>
+                      )}
+
+                      {routeError && (
+                        <p className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                          ⚠️ {routeError}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
